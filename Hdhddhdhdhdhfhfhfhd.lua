@@ -1,4 +1,11 @@
--- Loader
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local lp = Players.LocalPlayer
+local nick = lp.Name
+
+-- ══════════════════════════════════════
+--  LOADER
+-- ══════════════════════════════════════
 local startmessage = Instance.new("ScreenGui")
 startmessage.Name = "LoadingGui"
 startmessage.ResetOnSpawn = false
@@ -10,10 +17,7 @@ bar.Position = UDim2.new(0.5, -160, 0, 0)
 bar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 bar.BorderSizePixel = 0
 bar.Parent = startmessage
-
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 4)
-corner.Parent = bar
+local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0,4); bc.Parent = bar
 
 local msgLabel = Instance.new("TextLabel")
 msgLabel.Size = UDim2.new(1, 0, 1, 0)
@@ -29,14 +33,11 @@ msgLabel.Text = "Loading SB Hub...(2/2)"
 task.wait(0.5)
 startmessage:Destroy()
 
--- хаб напрямую
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local lp = Players.LocalPlayer
-local nick = lp.Name
-
+-- ══════════════════════════════════════
+--  INJECT
+-- ══════════════════════════════════════
 local sg = Instance.new("ScreenGui")
-sg.Name = "SB_Hub_v3"
+sg.Name = "SB_Hub_v4"
 sg.ResetOnSpawn = false
 sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 sg.IgnoreGuiInset = true
@@ -44,11 +45,12 @@ sg.DisplayOrder = 999
 local ok = pcall(function() sg.Parent = game:GetService("CoreGui") end)
 if not ok then sg.Parent = lp:WaitForChild("PlayerGui") end
 
-local WIDE = 420
-local TALL = 300
 local TOPBAR_H = 40
 local SIDEBAR_W = 54
 
+-- ══════════════════════════════════════
+--  ГЛАВНЫЙ ФРЕЙМ (SCALE)
+-- ══════════════════════════════════════
 local main = Instance.new("Frame")
 main.Name = "MainFrame"
 main.Size = UDim2.new(0, 0, 0, 0)
@@ -61,17 +63,25 @@ main.Parent = sg
 local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0,10); mc.Parent = main
 local ms = Instance.new("UIStroke"); ms.Color = Color3.fromRGB(30,30,30); ms.Thickness = 1; ms.Parent = main
 
+-- ══════════════════════════════════════
+--  ТОПБАР
+-- ══════════════════════════════════════
 local topbar = Instance.new("Frame")
 topbar.Name = "TopBar"
 topbar.Size = UDim2.new(1, 0, 0, TOPBAR_H)
+topbar.Position = UDim2.new(0, 0, 0, 0)
 topbar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 topbar.BorderSizePixel = 0
 topbar.ZIndex = 2
 topbar.Parent = main
 local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0,10); tc.Parent = topbar
 local tf = Instance.new("Frame")
-tf.Size = UDim2.new(1,0,0,10); tf.Position = UDim2.new(0,0,1,-10)
-tf.BackgroundColor3 = Color3.fromRGB(15,15,15); tf.BorderSizePixel = 0; tf.ZIndex = 2; tf.Parent = topbar
+tf.Size = UDim2.new(1,0,0,10)
+tf.Position = UDim2.new(0,0,1,-10)
+tf.BackgroundColor3 = Color3.fromRGB(15,15,15)
+tf.BorderSizePixel = 0
+tf.ZIndex = 2
+tf.Parent = topbar
 
 local titleLbl = Instance.new("TextLabel")
 titleLbl.Text = "SB HUB"
@@ -107,9 +117,12 @@ closeBtn.MouseButton1Click:Connect(function()
     sg:Destroy()
 end)
 
+-- ══════════════════════════════════════
+--  САЙДБАР
+-- ══════════════════════════════════════
 local sidebar = Instance.new("Frame")
 sidebar.Name = "Sidebar"
-sidebar.Size = UDim2.new(0, SIDEBAR_W, 0, TALL - TOPBAR_H)
+sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -TOPBAR_H)
 sidebar.Position = UDim2.new(0, 0, 0, TOPBAR_H)
 sidebar.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
 sidebar.BorderSizePixel = 0
@@ -117,14 +130,21 @@ sidebar.ZIndex = 2
 sidebar.Parent = main
 local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0,10); sbc.Parent = sidebar
 local sbFix = Instance.new("Frame")
-sbFix.Size = UDim2.new(0,10,1,0); sbFix.Position = UDim2.new(1,-10,0,0)
-sbFix.BackgroundColor3 = Color3.fromRGB(13,13,13); sbFix.BorderSizePixel = 0; sbFix.ZIndex = 2; sbFix.Parent = sidebar
+sbFix.Size = UDim2.new(0,10,1,0)
+sbFix.Position = UDim2.new(1,-10,0,0)
+sbFix.BackgroundColor3 = Color3.fromRGB(13,13,13)
+sbFix.BorderSizePixel = 0
+sbFix.ZIndex = 2
+sbFix.Parent = sidebar
 local sbFixTop = Instance.new("Frame")
 sbFixTop.Size = UDim2.new(1,0,0,10)
-sbFixTop.BackgroundColor3 = Color3.fromRGB(13,13,13); sbFixTop.BorderSizePixel = 0; sbFixTop.ZIndex = 2; sbFixTop.Parent = sidebar
+sbFixTop.BackgroundColor3 = Color3.fromRGB(13,13,13)
+sbFixTop.BorderSizePixel = 0
+sbFixTop.ZIndex = 2
+sbFixTop.Parent = sidebar
 
 local sbDiv = Instance.new("Frame")
-sbDiv.Size = UDim2.new(0, 1, 0, TALL - TOPBAR_H)
+sbDiv.Size = UDim2.new(0, 1, 1, -TOPBAR_H)
 sbDiv.Position = UDim2.new(0, SIDEBAR_W, 0, TOPBAR_H)
 sbDiv.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
 sbDiv.BorderSizePixel = 0
@@ -154,7 +174,9 @@ menuBtn.ZIndex = 3
 menuBtn.Parent = sidebar
 local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0,8); mbc.Parent = menuBtn
 local mbStroke = Instance.new("UIStroke")
-mbStroke.Color = Color3.fromRGB(80,80,80); mbStroke.Thickness = 1; mbStroke.Parent = menuBtn
+mbStroke.Color = Color3.fromRGB(80,80,80)
+mbStroke.Thickness = 1
+mbStroke.Parent = menuBtn
 
 local menuIcon = Instance.new("TextLabel")
 menuIcon.Text = "☰"
@@ -180,9 +202,12 @@ menuTxt.TextXAlignment = Enum.TextXAlignment.Center
 menuTxt.ZIndex = 4
 menuTxt.Parent = menuBtn
 
+-- ══════════════════════════════════════
+--  КОНТЕНТ
+-- ══════════════════════════════════════
 local content = Instance.new("Frame")
 content.Name = "Content"
-content.Size = UDim2.new(0, WIDE - SIDEBAR_W - 1, 0, TALL - TOPBAR_H)
+content.Size = UDim2.new(1, -SIDEBAR_W - 1, 1, -TOPBAR_H)
 content.Position = UDim2.new(0, SIDEBAR_W + 1, 0, TOPBAR_H)
 content.BackgroundTransparency = 1
 content.Parent = main
@@ -240,10 +265,13 @@ placeholder.TextXAlignment = Enum.TextXAlignment.Center
 placeholder.LayoutOrder = 4
 placeholder.Parent = content
 
+-- ══════════════════════════════════════
+--  POP-IN АНИМАЦИЯ (SCALE)
+-- ══════════════════════════════════════
 TweenService:Create(main,
     TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     {
-        Size = UDim2.new(0, WIDE, 0, TALL),
-        Position = UDim2.new(0.5, -WIDE/2, 0.5, -TALL/2)
+        Size = UDim2.new(0.75, 0, 0.45, 0),
+        Position = UDim2.new(0.125, 0, 0.275, 0)
     }
 ):Play()
