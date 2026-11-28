@@ -1,197 +1,276 @@
--- [context: Roblox, Windows x64, Luau runtime | UI: ScreenGui > Frame > TextLabels]
--- Slap Battles Hub v1.0 | Main Menu Screen
--- Entry: LocalScript → Players.LocalPlayer
--- Privileges: LocalPlayer only, no server calls
--- Side effects: injects ScreenGui into CoreGui (bypasses FilteringEnabled)
+-- [context: Roblox, Android/Windows x64, Luau runtime | Portrait safe]
+-- Slap Battles Hub v2.0 | Loading Screen + bigger size
+-- Entry: LocalScript via executor
+-- Privileges: LocalPlayer, CoreGui inject
 
-local Players     = game:GetService("Players")
+local Players      = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
-local UIS         = game:GetService("UserInputService")
-local RunService  = game:GetService("RunService")
 
-local lp     = Players.LocalPlayer
-local nick   = lp.Name  -- *получаем ник прямо из LocalPlayer*
+local lp   = Players.LocalPlayer
+local nick = lp.Name
 
 -- ══════════════════════════════════════
---  ИНЖЕКТ SCREENGUI В COREGUI
+--  INJECT
 -- ══════════════════════════════════════
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name             = "SB_Hub"
-screenGui.ResetOnSpawn     = false
-screenGui.ZIndexBehavior   = Enum.ZIndexBehavior.Sibling
-screenGui.IgnoreGuiInset   = true
+local sg = Instance.new("ScreenGui")
+sg.Name           = "SB_Hub_v2"
+sg.ResetOnSpawn   = false
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.IgnoreGuiInset = true
+sg.DisplayOrder   = 999
 
--- безопасный инжект: пробуем CoreGui, фолбэк на PlayerGui
-local ok = pcall(function()
-    screenGui.Parent = game:GetService("CoreGui")
-end)
-if not ok then
-    screenGui.Parent = lp:WaitForChild("PlayerGui")
+local ok = pcall(function() sg.Parent = game:GetService("CoreGui") end)
+if not ok then sg.Parent = lp:WaitForChild("PlayerGui") end
+
+-- ══════════════════════════════════════
+--  LOADING SCREEN
+-- ══════════════════════════════════════
+local loadBg = Instance.new("Frame")
+loadBg.Name             = "LoadBg"
+loadBg.Size             = UDim2.new(1, 0, 1, 0)
+loadBg.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
+loadBg.BorderSizePixel  = 0
+loadBg.ZIndex           = 100
+loadBg.Parent           = sg
+
+local loadLogo = Instance.new("TextLabel")
+loadLogo.Text           = "SB HUB"
+loadLogo.Size           = UDim2.new(0, 300, 0, 60)
+loadLogo.Position       = UDim2.new(0.5, -150, 0.5, -80)
+loadLogo.BackgroundTransparency = 1
+loadLogo.TextColor3     = Color3.fromRGB(255, 255, 255)
+loadLogo.TextSize       = 42
+loadLogo.Font           = Enum.Font.GothamBold
+loadLogo.TextXAlignment = Enum.TextXAlignment.Center
+loadLogo.ZIndex         = 101
+loadLogo.Parent         = loadBg
+
+local loadSub = Instance.new("TextLabel")
+loadSub.Text           = "Slap Battles Tower Defense"
+loadSub.Size           = UDim2.new(0, 300, 0, 24)
+loadSub.Position       = UDim2.new(0.5, -150, 0.5, -18)
+loadSub.BackgroundTransparency = 1
+loadSub.TextColor3     = Color3.fromRGB(70, 70, 70)
+loadSub.TextSize       = 13
+loadSub.Font           = Enum.Font.Gotham
+loadSub.TextXAlignment = Enum.TextXAlignment.Center
+loadSub.ZIndex         = 101
+loadSub.Parent         = loadBg
+
+-- прогресс бар фон
+local barBg = Instance.new("Frame")
+barBg.Size             = UDim2.new(0, 280, 0, 4)
+barBg.Position         = UDim2.new(0.5, -140, 0.5, 40)
+barBg.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+barBg.BorderSizePixel  = 0
+barBg.ZIndex           = 101
+barBg.Parent           = loadBg
+local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0,4); bc.Parent = barBg
+
+local barFill = Instance.new("Frame")
+barFill.Size             = UDim2.new(0, 0, 1, 0)
+barFill.BackgroundColor3 = Color3.fromRGB(210, 210, 210)
+barFill.BorderSizePixel  = 0
+barFill.ZIndex           = 102
+barFill.Parent           = barBg
+local bf = Instance.new("UICorner"); bf.CornerRadius = UDim.new(0,4); bf.Parent = barFill
+
+local statusTxt = Instance.new("TextLabel")
+statusTxt.Size           = UDim2.new(0, 280, 0, 20)
+statusTxt.Position       = UDim2.new(0.5, -140, 0.5, 52)
+statusTxt.BackgroundTransparency = 1
+statusTxt.TextColor3     = Color3.fromRGB(55, 55, 55)
+statusTxt.TextSize       = 11
+statusTxt.Font           = Enum.Font.Gotham
+statusTxt.TextXAlignment = Enum.TextXAlignment.Center
+statusTxt.ZIndex         = 101
+statusTxt.Parent         = loadBg
+
+local verLoad = Instance.new("TextLabel")
+verLoad.Text           = "v2.0"
+verLoad.Size           = UDim2.new(1, 0, 0, 20)
+verLoad.Position       = UDim2.new(0, 0, 1, -28)
+verLoad.BackgroundTransparency = 1
+verLoad.TextColor3     = Color3.fromRGB(30, 30, 30)
+verLoad.TextSize       = 11
+verLoad.Font           = Enum.Font.Gotham
+verLoad.TextXAlignment = Enum.TextXAlignment.Center
+verLoad.ZIndex         = 101
+verLoad.Parent         = loadBg
+
+-- шаги загрузки
+local steps = {
+    { pct = 0.15, txt = "Инициализация...",      t = 0.3  },
+    { pct = 0.35, txt = "Загрузка UI...",         t = 0.4  },
+    { pct = 0.60, txt = "Подключение к игре...",  t = 0.45 },
+    { pct = 0.80, txt = "Загрузка модулей...",    t = 0.35 },
+    { pct = 1.00, txt = "Готово!",                t = 0.25 },
+}
+
+for _, step in ipairs(steps) do
+    TweenService:Create(barFill,
+        TweenInfo.new(step.t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = UDim2.new(step.pct, 0, 1, 0) }
+    ):Play()
+    statusTxt.Text = step.txt
+    task.wait(step.t + 0.15)
 end
 
+task.wait(0.35)
+
+-- фейд-аут лоадинга
+TweenService:Create(loadBg,
+    TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    { BackgroundTransparency = 1 }
+):Play()
+for _, c in ipairs(loadBg:GetDescendants()) do
+    if c:IsA("TextLabel") then
+        TweenService:Create(c, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { TextTransparency = 1 }):Play()
+    elseif c:IsA("Frame") then
+        TweenService:Create(c, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { BackgroundTransparency = 1 }):Play()
+    end
+end
+task.wait(0.5)
+loadBg:Destroy()
+
 -- ══════════════════════════════════════
---  ГЛАВНЫЙ ФРЕЙМ
+--  ГЛАВНЫЙ ФРЕЙМ (УВЕЛИЧЕН)
 -- ══════════════════════════════════════
+-- было 300x230 → стало 420x300
 local main = Instance.new("Frame")
-main.Name            = "MainFrame"
-main.Size            = UDim2.new(0, 300, 0, 230)
-main.Position        = UDim2.new(0.5, -150, 0.5, -115)
+main.Name             = "MainFrame"
+main.Size             = UDim2.new(0, 0, 0, 0)
+main.Position         = UDim2.new(0.5, 0, 0.5, 0)
 main.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-main.BorderSizePixel = 0
-main.Active          = true
-main.Draggable       = true  -- *двигаем окошко мышкой*
-main.Parent          = screenGui
+main.BorderSizePixel  = 0
+main.Active           = true
+main.Draggable        = true
+main.Parent           = sg
 
--- скруглённые углы
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent       = main
-
--- тонкая обводка
-local stroke = Instance.new("UIStroke")
-stroke.Color     = Color3.fromRGB(35, 35, 35)
-stroke.Thickness = 1
-stroke.Parent    = main
+local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0,10); mc.Parent = main
+local ms = Instance.new("UIStroke")
+ms.Color = Color3.fromRGB(35,35,35); ms.Thickness = 1; ms.Parent = main
 
 -- ══════════════════════════════════════
---  ТОПБАР (DRAG + ЗАКРЫТЬ)
+--  ТОПБАР
 -- ══════════════════════════════════════
 local topbar = Instance.new("Frame")
-topbar.Name              = "TopBar"
-topbar.Size              = UDim2.new(1, 0, 0, 36)
-topbar.BackgroundColor3  = Color3.fromRGB(15, 15, 15)
-topbar.BorderSizePixel   = 0
-topbar.Parent            = main
+topbar.Name             = "TopBar"
+topbar.Size             = UDim2.new(1, 0, 0, 40)
+topbar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+topbar.BorderSizePixel  = 0
+topbar.Parent           = main
+local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0,10); tc.Parent = topbar
+local tf = Instance.new("Frame")
+tf.Size = UDim2.new(1,0,0,10); tf.Position = UDim2.new(0,0,1,-10)
+tf.BackgroundColor3 = Color3.fromRGB(15,15,15); tf.BorderSizePixel = 0; tf.Parent = topbar
 
-local topCorner = Instance.new("UICorner")
-topCorner.CornerRadius = UDim.new(0, 10)
-topCorner.Parent       = topbar
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Text           = "SB HUB"
+titleLbl.Size           = UDim2.new(1, -50, 1, 0)
+titleLbl.Position       = UDim2.new(0, 14, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.TextColor3     = Color3.fromRGB(255, 255, 255)
+titleLbl.TextSize       = 14
+titleLbl.Font           = Enum.Font.GothamBold
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent         = topbar
 
--- исправляем нижние углы топбара (делаем прямыми)
-local topFix = Instance.new("Frame")
-topFix.Size             = UDim2.new(1, 0, 0, 10)
-topFix.Position         = UDim2.new(0, 0, 1, -10)
-topFix.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-topFix.BorderSizePixel  = 0
-topFix.Parent           = topbar
-
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Text              = "SB HUB"
-titleLabel.Size              = UDim2.new(1, -50, 1, 0)
-titleLabel.Position          = UDim2.new(0, 14, 0, 0)
-titleLabel.BackgroundTransparency = 1
-titleLabel.TextColor3        = Color3.fromRGB(255, 255, 255)
-titleLabel.TextSize          = 13
-titleLabel.Font               = Enum.Font.GothamBold
-titleLabel.TextXAlignment     = Enum.TextXAlignment.Left
-titleLabel.Parent             = topbar
-
--- кнопка закрыть
 local closeBtn = Instance.new("TextButton")
-closeBtn.Text              = "✕"
-closeBtn.Size              = UDim2.new(0, 24, 0, 24)
-closeBtn.Position          = UDim2.new(1, -32, 0.5, -12)
-closeBtn.BackgroundColor3  = Color3.fromRGB(30, 30, 30)
-closeBtn.TextColor3        = Color3.fromRGB(120, 120, 120)
-closeBtn.TextSize          = 12
-closeBtn.Font               = Enum.Font.GothamBold
-closeBtn.BorderSizePixel   = 0
-closeBtn.Parent             = topbar
-
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(1, 0)
-closeCorner.Parent       = closeBtn
+closeBtn.Text           = "✕"
+closeBtn.Size           = UDim2.new(0, 26, 0, 26)
+closeBtn.Position       = UDim2.new(1, -34, 0.5, -13)
+closeBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+closeBtn.TextColor3     = Color3.fromRGB(110, 110, 110)
+closeBtn.TextSize       = 12
+closeBtn.Font           = Enum.Font.GothamBold
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent         = topbar
+local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(1,0); cc.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
-    -- *плавно исчезаем перед удалением*
-    local tween = TweenService:Create(main,
-        TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { Size = UDim2.new(0, 0, 0, 0), Position = UDim2.new(0.5, 0, 0.5, 0) }
-    )
-    tween:Play()
-    tween.Completed:Wait()
-    screenGui:Destroy()
+    TweenService:Create(main,
+        TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+        { Size = UDim2.new(0,0,0,0), Position = UDim2.new(0.5,0,0.5,0) }
+    ):Play()
+    task.wait(0.22)
+    sg:Destroy()
 end)
 
 -- ══════════════════════════════════════
---  BODY — HELLO + НИК
+--  BODY
 -- ══════════════════════════════════════
-local bodyFrame = Instance.new("Frame")
-bodyFrame.Name               = "Body"
-bodyFrame.Size               = UDim2.new(1, 0, 1, -36)
-bodyFrame.Position           = UDim2.new(0, 0, 0, 36)
-bodyFrame.BackgroundTransparency = 1
-bodyFrame.Parent             = main
+local body = Instance.new("Frame")
+body.Name                = "Body"
+body.Size                = UDim2.new(1, 0, 1, -40)
+body.Position            = UDim2.new(0, 0, 0, 40)
+body.BackgroundTransparency = 1
+body.Parent              = main
 
--- паддинг контента
 local pad = Instance.new("UIPadding")
-pad.PaddingTop    = UDim.new(0, 18)
-pad.PaddingLeft   = UDim.new(0, 18)
-pad.PaddingRight  = UDim.new(0, 18)
-pad.PaddingBottom = UDim.new(0, 14)
-pad.Parent        = bodyFrame
+pad.PaddingTop    = UDim.new(0, 22)
+pad.PaddingLeft   = UDim.new(0, 22)
+pad.PaddingRight  = UDim.new(0, 22)
+pad.PaddingBottom = UDim.new(0, 16)
+pad.Parent        = body
 
 local layout = Instance.new("UIListLayout")
-layout.SortOrder       = Enum.SortOrder.LayoutOrder
-layout.Padding         = UDim.new(0, 10)
+layout.SortOrder           = Enum.SortOrder.LayoutOrder
+layout.Padding             = UDim.new(0, 12)
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-layout.Parent          = bodyFrame
+layout.Parent              = body
 
--- строка Hello, [ник]
-local helloLabel = Instance.new("TextLabel")
-helloLabel.Name               = "HelloLabel"
-helloLabel.Text               = "Hello, " .. nick  -- *ник игрока тут*
-helloLabel.Size               = UDim2.new(1, 0, 0, 28)
-helloLabel.BackgroundTransparency = 1
-helloLabel.TextColor3         = Color3.fromRGB(255, 255, 255)
-helloLabel.TextSize           = 20
-helloLabel.Font                = Enum.Font.GothamBold
-helloLabel.TextXAlignment      = Enum.TextXAlignment.Center
-helloLabel.LayoutOrder         = 1
-helloLabel.Parent              = bodyFrame
+-- Hello, [ник]
+local helloLbl = Instance.new("TextLabel")
+helloLbl.Text           = "Hello, " .. nick
+helloLbl.Size           = UDim2.new(1, 0, 0, 34)
+helloLbl.BackgroundTransparency = 1
+helloLbl.TextColor3     = Color3.fromRGB(255, 255, 255)
+helloLbl.TextSize       = 24
+helloLbl.Font           = Enum.Font.GothamBold
+helloLbl.TextXAlignment = Enum.TextXAlignment.Center
+helloLbl.LayoutOrder    = 1
+helloLbl.Parent         = body
 
--- подпись
-local subLabel = Instance.new("TextLabel")
-subLabel.Text               = "Добро пожаловать в хаб"
-subLabel.Size               = UDim2.new(1, 0, 0, 18)
-subLabel.BackgroundTransparency = 1
-subLabel.TextColor3         = Color3.fromRGB(80, 80, 80)
-subLabel.TextSize           = 12
-subLabel.Font                = Enum.Font.Gotham
-subLabel.TextXAlignment      = Enum.TextXAlignment.Center
-subLabel.LayoutOrder         = 2
-subLabel.Parent              = bodyFrame
+local subLbl = Instance.new("TextLabel")
+subLbl.Text           = "Добро пожаловать в хаб"
+subLbl.Size           = UDim2.new(1, 0, 0, 20)
+subLbl.BackgroundTransparency = 1
+subLbl.TextColor3     = Color3.fromRGB(75, 75, 75)
+subLbl.TextSize       = 13
+subLbl.Font           = Enum.Font.Gotham
+subLbl.TextXAlignment = Enum.TextXAlignment.Center
+subLbl.LayoutOrder    = 2
+subLbl.Parent         = body
 
--- разделитель
 local divider = Instance.new("Frame")
 divider.Size             = UDim2.new(1, 0, 0, 1)
-divider.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+divider.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
 divider.BorderSizePixel  = 0
 divider.LayoutOrder      = 3
-divider.Parent           = bodyFrame
+divider.Parent           = body
 
--- плейсхолдер для будущих кнопок
 local comingSoon = Instance.new("TextLabel")
-comingSoon.Text               = "— Добавь сюда свои модули —"
-comingSoon.Size               = UDim2.new(1, 0, 0, 20)
+comingSoon.Text           = "— Добавь сюда свои модули —"
+comingSoon.Size           = UDim2.new(1, 0, 0, 22)
 comingSoon.BackgroundTransparency = 1
-comingSoon.TextColor3         = Color3.fromRGB(55, 55, 55)
-comingSoon.TextSize           = 11
-comingSoon.Font                = Enum.Font.Gotham
-comingSoon.TextXAlignment      = Enum.TextXAlignment.Center
-comingSoon.LayoutOrder         = 4
-comingSoon.Parent              = bodyFrame
+comingSoon.TextColor3     = Color3.fromRGB(45, 45, 45)
+comingSoon.TextSize       = 12
+comingSoon.Font           = Enum.Font.Gotham
+comingSoon.TextXAlignment = Enum.TextXAlignment.Center
+comingSoon.LayoutOrder    = 4
+comingSoon.Parent         = body
 
 -- ══════════════════════════════════════
---  АНИМАЦИЯ ПОЯВЛЕНИЯ
+--  АНИМАЦИЯ ПОЯВЛЕНИЯ ХАБА
 -- ══════════════════════════════════════
-main.Size     = UDim2.new(0, 0, 0, 0)
-main.Position = UDim2.new(0.5, 0, 0.5, 0)
-
+-- *пружинка pop-in после лоадинга*
 TweenService:Create(main,
-    TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     {
-        Size     = UDim2.new(0, 300, 0, 230),
-        Position = UDim2.new(0.5, -150, 0.5, -115)
+        Size     = UDim2.new(0, 420, 0, 300),
+        Position = UDim2.new(0.5, -210, 0.5, -150)
     }
 ):Play()
