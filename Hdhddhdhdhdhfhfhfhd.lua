@@ -11,8 +11,8 @@ local Rayfield = loadstring(game:HttpGet(
 
 local Window = Rayfield:CreateWindow({
     Name = "Slap Battles Tower Defense",
-    LoadingTitle = "SB Hub",
-    LoadingSubtitle = "Loading 0-o",
+    LoadingTitle = "SBTD",
+    LoadingSubtitle = "Hello Slaper",
     ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
