@@ -200,6 +200,70 @@ closeBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ══════════════════════════════════════
+--  BODY
+-- ══════════════════════════════════════
+local body = Instance.new("Frame")
+body.Name                = "Body"
+body.Size                = UDim2.new(1, 0, 1, -40)
+body.Position            = UDim2.new(0, 0, 0, 40)
+body.BackgroundTransparency = 1
+body.Parent              = main
+
+local pad = Instance.new("UIPadding")
+pad.PaddingTop    = UDim.new(0, 22)
+pad.PaddingLeft   = UDim.new(0, 22)
+pad.PaddingRight  = UDim.new(0, 22)
+pad.PaddingBottom = UDim.new(0, 16)
+pad.Parent        = body
+
+local layout = Instance.new("UIListLayout")
+layout.SortOrder           = Enum.SortOrder.LayoutOrder
+layout.Padding             = UDim.new(0, 12)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.Parent              = body
+
+-- Hello, [ник]
+local helloLbl = Instance.new("TextLabel")
+helloLbl.Text           = "Hello, " .. nick
+helloLbl.Size           = UDim2.new(1, 0, 0, 34)
+helloLbl.BackgroundTransparency = 1
+helloLbl.TextColor3     = Color3.fromRGB(255, 255, 255)
+helloLbl.TextSize       = 24
+helloLbl.Font           = Enum.Font.GothamBold
+helloLbl.TextXAlignment = Enum.TextXAlignment.Center
+helloLbl.LayoutOrder    = 1
+helloLbl.Parent         = body
+
+local subLbl = Instance.new("TextLabel")
+subLbl.Text           = "Добро пожаловать в хаб"
+subLbl.Size           = UDim2.new(1, 0, 0, 20)
+subLbl.BackgroundTransparency = 1
+subLbl.TextColor3     = Color3.fromRGB(75, 75, 75)
+subLbl.TextSize       = 13
+subLbl.Font           = Enum.Font.Gotham
+subLbl.TextXAlignment = Enum.TextXAlignment.Center
+subLbl.LayoutOrder    = 2
+subLbl.Parent         = body
+
+local divider = Instance.new("Frame")
+divider.Size             = UDim2.new(1, 0, 0, 1)
+divider.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+divider.BorderSizePixel  = 0
+divider.LayoutOrder      = 3
+divider.Parent           = body
+
+local comingSoon = Instance.new("TextLabel")
+comingSoon.Text           = "— Добавь сюда свои модули —"
+comingSoon.Size           = UDim2.new(1, 0, 0, 22)
+comingSoon.BackgroundTransparency = 1
+comingSoon.TextColor3     = Color3.fromRGB(45, 45, 45)
+comingSoon.TextSize       = 12
+comingSoon.Font           = Enum.Font.Gotham
+comingSoon.TextXAlignment = Enum.TextXAlignment.Center
+comingSoon.LayoutOrder    = 4
+comingSoon.Parent         = body
+
+-- ══════════════════════════════════════
 --  БОКОВАЯ ПАНЕЛЬ (SIDEBAR)
 -- добавь это ПОСЛЕ создания main фрейма
 -- ══════════════════════════════════════
@@ -294,7 +358,6 @@ menuTxt.Parent            = menuBtn
 -- body теперь начинается после сайдбара
 body.Size     = UDim2.new(1, -45, 1, -40)
 body.Position = UDim2.new(0, 45, 0, 40)
-
 -- ══════════════════════════════════════
 --  АНИМАЦИЯ ПОЯВЛЕНИЯ ХАБА
 -- ══════════════════════════════════════
