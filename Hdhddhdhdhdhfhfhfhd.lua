@@ -5,35 +5,27 @@ local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
 local nick = lp.Name
 
--- загружаем Rayfield
 local Rayfield = loadstring(game:HttpGet(
     "https://sirius.menu/rayfield"
 ))()
 
--- создаём окно
 local Window = Rayfield:CreateWindow({
     Name = "Slap Battles Tower Defense",
     LoadingTitle = "SB Hub",
     LoadingSubtitle = "Loading 0-o",
-    ConfigurationSaving = {
-        Enabled = false,
-    },
+    ConfigurationSaving = { Enabled = false },
     KeySystem = false,
 })
 
--- вкладка Menu (Home)
 local MenuTab = Window:CreateTab("Menu", "home")
 
--- приветствие
 MenuTab:CreateSection("ello!")
 
--- текст приветствия
 MenuTab:CreateParagraph({
     Title = "Welcome!",
-    Content = nick .. " (" .. nick .. ") Thank you for using my script! :)"
+    Content = nick .. " (" .. nick .. ")"
 })
 
--- wins из leaderstats
 local wins = 0
 local stars = 0
 local candies = 0
