@@ -1,10 +1,22 @@
 -- [context: Roblox, Android x64, Luau runtime | Rayfield UI]
--- SB Hub | Rayfield + Menu tab only
+-- SB Hub | Rayfield + AntiCheat bypass
 
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
 local nick = lp.Name
 
+-- ══════════════════════════════════════
+--  АНТИЧИТ БАЙПАСС
+-- ══════════════════════════════════════
+if game.PlaceId == 101960002094215 or game.PlaceId == 9431156611 then
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/NewNexer/NexerHub/refs/heads/main/SB/Modules/CleanClientAntiCheat.luau"))("Slap Royale")
+else
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/NewNexer/NexerHub/refs/heads/main/SB/Modules/CleanClientAntiCheat.luau"))("Slap Battles")
+end
+
+-- ══════════════════════════════════════
+--  RAYFIELD
+-- ══════════════════════════════════════
 local Rayfield = loadstring(game:HttpGet(
     "https://sirius.menu/rayfield"
 ))()
