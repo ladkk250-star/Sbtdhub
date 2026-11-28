@@ -3,9 +3,6 @@ local TweenService = game:GetService("TweenService")
 local lp = Players.LocalPlayer
 local nick = lp.Name
 
--- ══════════════════════════════════════
---  LOADER
--- ══════════════════════════════════════
 local startmessage = Instance.new("ScreenGui")
 startmessage.Name = "LoadingGui"
 startmessage.ResetOnSpawn = false
@@ -33,9 +30,6 @@ msgLabel.Text = "Loading SB Hub...(2/2)"
 task.wait(0.5)
 startmessage:Destroy()
 
--- ══════════════════════════════════════
---  INJECT
--- ══════════════════════════════════════
 local sg = Instance.new("ScreenGui")
 sg.Name = "SB_Hub_v4"
 sg.ResetOnSpawn = false
@@ -48,9 +42,6 @@ if not ok then sg.Parent = lp:WaitForChild("PlayerGui") end
 local TOPBAR_H = 40
 local SIDEBAR_W = 54
 
--- ══════════════════════════════════════
---  ГЛАВНЫЙ ФРЕЙМ (SCALE)
--- ══════════════════════════════════════
 local main = Instance.new("Frame")
 main.Name = "MainFrame"
 main.Size = UDim2.new(0, 0, 0, 0)
@@ -59,13 +50,11 @@ main.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
+main.ClipsDescendants = true  -- *фикс сайдбара*
 main.Parent = sg
 local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0,10); mc.Parent = main
 local ms = Instance.new("UIStroke"); ms.Color = Color3.fromRGB(30,30,30); ms.Thickness = 1; ms.Parent = main
 
--- ══════════════════════════════════════
---  ТОПБАР
--- ══════════════════════════════════════
 local topbar = Instance.new("Frame")
 topbar.Name = "TopBar"
 topbar.Size = UDim2.new(1, 0, 0, TOPBAR_H)
@@ -117,9 +106,6 @@ closeBtn.MouseButton1Click:Connect(function()
     sg:Destroy()
 end)
 
--- ══════════════════════════════════════
---  САЙДБАР
--- ══════════════════════════════════════
 local sidebar = Instance.new("Frame")
 sidebar.Name = "Sidebar"
 sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -TOPBAR_H)
@@ -202,9 +188,6 @@ menuTxt.TextXAlignment = Enum.TextXAlignment.Center
 menuTxt.ZIndex = 4
 menuTxt.Parent = menuBtn
 
--- ══════════════════════════════════════
---  КОНТЕНТ
--- ══════════════════════════════════════
 local content = Instance.new("Frame")
 content.Name = "Content"
 content.Size = UDim2.new(1, -SIDEBAR_W - 1, 1, -TOPBAR_H)
@@ -265,9 +248,6 @@ placeholder.TextXAlignment = Enum.TextXAlignment.Center
 placeholder.LayoutOrder = 4
 placeholder.Parent = content
 
--- ══════════════════════════════════════
---  POP-IN АНИМАЦИЯ (SCALE)
--- ══════════════════════════════════════
 TweenService:Create(main,
     TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     {
