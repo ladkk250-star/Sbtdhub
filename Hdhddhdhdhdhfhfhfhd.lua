@@ -1,67 +1,57 @@
 -- ============================================================
---  Dead-End Firm ESP v3 + AntiCheat Bypass
---  Target: Slap Battles / Dead-End Firm dimension
---  Executor: Arceus X Mobile
+--  Dead-End Firm ESP v4 + AntiCheat
+--  Монстры: Thumper, Bracken, BlindMan
+--  Предметы: IndicatorPanel, MusicPlayer, Pitcher,
+--            Cheburashka, Ebussteaker
 -- ============================================================
 
--- ============================================================
--- STEP 1: WAIT FOR GAME LOAD
--- ============================================================
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
 -- ============================================================
--- STEP 2: FLAGSERVICE BYPASS (из NexerHub)
+-- STEP 1: FLAGSERVICE BYPASS
 -- ============================================================
-local DisabledFlagService = false
-local EncodedRemotesFound = false
+pcall(function()
+    local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
+        or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
 
-local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
-    or game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent
-
-if NETWORK then
-    for i,v in next, NETWORK:GetChildren() do
-        if v and v.Name:find("{") then
-            EncodedRemotesFound = true
+    local EncodedRemotesFound = false
+    if NETWORK then
+        for i,v in next, NETWORK:GetChildren() do
+            if v and v.Name:find("{") then
+                EncodedRemotesFound = true
+            end
         end
     end
-end
 
-pcall(function()
-    if require and EncodedRemotesFound == true then
+    if EncodedRemotesFound then
         local flagPath = game:GetService("ReplicatedStorage"):FindFirstChild("BACKEND")
         if flagPath and flagPath:FindFirstChild("Shared") and flagPath.Shared:FindFirstChild("Flags") and flagPath.Shared.Flags:FindFirstChild("FlagService") then
             local flags = require(flagPath.Shared.Flags.FlagService)
             local original = flags.IsEnabled
             flags.IsEnabled = function(flag, ...)
-                if flag == "IgnoreSafety" then
-                    return true
-                end
+                if flag == "IgnoreSafety" then return true end
                 return original(flag, ...)
             end
-            DisabledFlagService = true
-
-            -- ждём STUDIO флаг если нужно
             if NETWORK then
                 local Processed = false
                 task.spawn(function()
                     while task.wait(.5) do
                         for i,v in next, NETWORK:GetChildren() do
                             if v and v.Name:find("%[STUDIO%]") then
-                                Processed = true
-                                break
+                                Processed = true break
                             end
                         end
                     end
                 end)
                 local timeout = tick()
-                repeat task.wait() until Processed or (tick() - timeout) > 5
+                repeat task.wait() until Processed or (tick()-timeout) > 5
             end
         end
     end
 end)
 
 -- ============================================================
--- STEP 3: CLIENT ANTICHEAT BYPASS (CleanClientAntiCheat)
+-- STEP 2: CLIENT ANTICHEAT BYPASS
 -- ============================================================
 pcall(function()
     if game.PlaceId == 101960002094215 or game.PlaceId == 9431156611 then
@@ -71,43 +61,36 @@ pcall(function()
     end
 end)
 
-print("[AntiCheat] bypass applied — FlagService: " .. tostring(DisabledFlagService))
+print("[AntiCheat] 💀 bypassed")
 
 -- ============================================================
--- STEP 4: ESP CORE
+-- ESP CORE
 -- ============================================================
 local RunService = game:GetService("RunService")
-local Players   = game:GetService("Players")
-local lp        = Players.LocalPlayer
+local Players    = game:GetService("Players")
+local lp         = Players.LocalPlayer
+
+local MONSTERS = {
+    ["Thumper"]  = true,
+    ["Bracken"]  = true,
+    ["BlindMan"] = true,
+}
+
+local ITEMS = {
+    ["IndicatorPanel"] = true,
+    ["MusicPlayer"]    = true,
+    ["Pitcher"]        = true,
+    ["Cheburashka"]    = true,
+    ["Ebussteaker"]    = true,
+}
 
 local CFG = {
-    ENABLED  = true,
-    MAX_DIST = 300,
-
-    MONSTER_KEYS = {
-        "monster","enemy","npc","creature","entity","hostile",
-        "ghost","demon","zombie","boss","shadow","crawler",
-        "lurker","stalker","skull","seal","knife","skeleton",
-        "bird","angry","blue","chaser","killer","nerpa"
-    },
-
-    ITEM_KEYS = {
-        "scrap","скрап","item","pickup","loot","drop","coin",
-        "token","collectible","orb","gem","key","reward",
-        "part","metal","junk","resource","chest","crate"
-    },
-
-    IGNORE = {
-        "baseplate","base","terrain","skybox","camera",
-        "humanoidrootpart","rootpart","handle","union",
-        "wedge","truss","seat","spawn","forcefield"
-    },
-
+    MAX_DIST = 400,
     COLORS = {
         monster = {
-            fill    = Color3.fromRGB(200, 0, 0),
+            fill    = Color3.fromRGB(220, 0, 0),
             outline = Color3.fromRGB(255, 80, 80),
-            trans   = 0.55,
+            trans   = 0.5,
             prefix  = "👾 "
         },
         item = {
@@ -116,33 +99,8 @@ local CFG = {
             trans   = 0.6,
             prefix  = "📦 "
         },
-        unknown = {
-            fill    = Color3.fromRGB(0, 60, 180),
-            outline = Color3.fromRGB(80, 150, 255),
-            trans   = 0.75,
-            prefix  = "❓ "
-        }
     }
 }
-
-local function strContains(str, keywords)
-    local low = str:lower()
-    for _, k in ipairs(keywords) do
-        if low:find(k, 1, true) then return true end
-    end
-    return false
-end
-
-local function shouldIgnore(name)
-    return strContains(name, CFG.IGNORE)
-end
-
-local function classifyObject(name)
-    if strContains(name, CFG.MONSTER_KEYS) then return "monster"
-    elseif strContains(name, CFG.ITEM_KEYS)  then return "item"
-    end
-    return "unknown"
-end
 
 local function getRoot()
     local c = lp.Character
@@ -164,30 +122,41 @@ local function getPrimary(obj)
     return nil
 end
 
+local function classify(name)
+    if MONSTERS[name] then return "monster" end
+    if ITEMS[name]    then return "item" end
+    for itemName in pairs(ITEMS) do
+        if name:find(itemName, 1, true) then return "item" end
+    end
+    for monName in pairs(MONSTERS) do
+        if name:find(monName, 1, true) then return "monster" end
+    end
+    return nil
+end
+
 local pool = {}
 
 local function makeESP(obj, kind)
     if pool[obj] then return end
     local primary = getPrimary(obj)
     if not primary then return end
-
     local c = CFG.COLORS[kind]
 
     local hl = Instance.new("Highlight")
-    hl.FillColor              = c.fill
-    hl.OutlineColor           = c.outline
-    hl.FillTransparency       = c.trans
-    hl.OutlineTransparency    = 0
-    hl.DepthMode              = Enum.HighlightDepthMode.AlwaysOnTop
-    hl.Adornee                = obj
-    hl.Parent                 = obj
+    hl.FillColor           = c.fill
+    hl.OutlineColor        = c.outline
+    hl.FillTransparency    = c.trans
+    hl.OutlineTransparency = 0
+    hl.DepthMode           = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee             = obj
+    hl.Parent              = obj
 
     local bb = Instance.new("BillboardGui")
-    bb.AlwaysOnTop  = true
-    bb.Size         = UDim2.new(0, 130, 0, 44)
-    bb.StudsOffset  = Vector3.new(0, 4, 0)
-    bb.Adornee      = primary
-    bb.Parent       = obj
+    bb.AlwaysOnTop = true
+    bb.Size        = UDim2.new(0, 140, 0, 50)
+    bb.StudsOffset = Vector3.new(0, 4, 0)
+    bb.Adornee     = primary
+    bb.Parent      = obj
 
     local lbl = Instance.new("TextLabel")
     lbl.BackgroundTransparency = 1
@@ -214,15 +183,19 @@ end
 local function scan()
     local seen = {}
     for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("Model") and not shouldIgnore(v.Name) then
-            local isPlayer = false
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p.Character == v then isPlayer = true break end
-            end
-            if not isPlayer then
-                local kind = classifyObject(v.Name)
-                seen[v] = true
-                makeESP(v, kind)
+        if v:IsA("Model") or v:IsA("BasePart") then
+            local kind = classify(v.Name)
+            if kind then
+                local isPlayer = false
+                if v:IsA("Model") then
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p.Character == v then isPlayer = true break end
+                    end
+                end
+                if not isPlayer then
+                    seen[v] = true
+                    makeESP(v, kind)
+                end
             end
         end
     end
@@ -240,7 +213,6 @@ RunService.RenderStepped:Connect(function(dt)
         timer = 0
         pcall(scan)
     end
-
     for obj, data in pairs(pool) do
         if obj.Parent and data.primary and data.primary.Parent then
             local dist = getDist(data.primary)
@@ -262,4 +234,4 @@ lp.CharacterRemoving:Connect(function()
 end)
 
 pcall(scan)
-print("[DeadEnd-ESP v3] 💀 loaded with AntiCheat bypass")
+print("[DeadEnd-ESP v4] 💀 loaded")
