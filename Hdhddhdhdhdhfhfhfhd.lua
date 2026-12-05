@@ -1,15 +1,10 @@
 -- ============================================================
---  Dead-End Firm ESP v5.4 FINAL + AntiCheat
---  👾 Монстры: Thumper, Bracken, BlindMan
---  📦 Предметы: 20+ предметов
---  🚪 Выход: Metal Door
+--  Dead-End Firm ESP v6 — PROXIMITY PROMPT метод
+--  Ловим ВСЁ что имеет Pick up prompt
 -- ============================================================
 
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
--- ============================================================
--- ANTICHEAT BYPASS
--- ============================================================
 pcall(function()
     local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
         or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
@@ -42,40 +37,17 @@ end)
 
 print("[AntiCheat] 💀 bypassed")
 
--- ============================================================
--- ESP CORE
--- ============================================================
 local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
 local lp         = Players.LocalPlayer
 
+-- ============================================================
+-- МОНСТРЫ и ВЫХОДЫ остаются по имени
+-- ============================================================
 local MONSTERS = {
     ["Thumper"]  = true,
     ["Bracken"]  = true,
     ["BlindMan"] = true,
-}
-
-local ITEMS = {
-    ["IndicatorPanel"]  = true,
-    ["MusicPlayer"]     = true,
-    ["Pitcher"]         = true,
-    ["Cheburashka"]     = true,
-    ["Ebussteaker"]     = true,
-    ["Walkie Talkie"]   = true,
-    ["Loudspeaker"]     = true,
-    ["Geiger Counter"]  = true,
-    ["Indicator Light"] = true,
-    ["Bottle"]          = true,
-    ["Bottle_Bar"]      = true,
-    ["Telephone"]       = true,
-    ["Mounted Fish"]    = true,
-    ["Polaroid Camera"] = true,
-    ["Wolf skull"]      = true,
-    ["Globe"]           = true,
-    ["Camera"]          = true,
-    ["Stuffed Raven"]   = true,
-    ["Candelabra"]      = true,
-    ["Canopic Jar"]     = true,
 }
 
 local EXITS = {
@@ -126,25 +98,9 @@ local function getPrimary(obj)
     return nil
 end
 
-local function classify(name)
-    if MONSTERS[name] then return "monster" end
-    if ITEMS[name]    then return "item" end
-    if EXITS[name]    then return "exit" end
-    for k in pairs(MONSTERS) do
-        if name:find(k, 1, true) then return "monster" end
-    end
-    for k in pairs(ITEMS) do
-        if name:find(k, 1, true) then return "item" end
-    end
-    for k in pairs(EXITS) do
-        if name:find(k, 1, true) then return "exit" end
-    end
-    return nil
-end
-
 local pool = {}
 
-local function makeESP(obj, kind)
+local function makeESP(obj, kind, labelName)
     if pool[obj] then return end
     local primary = getPrimary(obj)
     if not primary then return end
@@ -174,10 +130,10 @@ local function makeESP(obj, kind)
     lbl.TextStrokeTransparency = 0.3
     lbl.Font                   = Enum.Font.GothamBold
     lbl.TextScaled             = true
-    lbl.Text                   = c.prefix .. obj.Name
+    lbl.Text                   = c.prefix .. (labelName or obj.Name)
     lbl.Parent                 = bb
 
-    pool[obj] = { hl=hl, bb=bb, label=lbl, kind=kind, primary=primary }
+    pool[obj] = { hl=hl, bb=bb, label=lbl, kind=kind, primary=primary, labelName=labelName or obj.Name }
 end
 
 local function removeESP(obj)
@@ -188,16 +144,56 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
-local function tryAdd(v)
-    if not (
-        v:IsA("Model") or
-        v:IsA("BasePart") or
-        v:IsA("MeshPart") or
-        v:IsA("UnionOperation") or
-        v:IsA("Part")
-    ) then return end
+-- ============================================================
+-- PROXIMITY PROMPT МЕТОД — ловим ВСЁ с "Pick up"
+-- ============================================================
+local function tryAddPrompt(prompt)
+    if not prompt:IsA("ProximityPrompt") then return end
+    if prompt.ActionText ~= "Pick up" then return end
 
-    local kind = classify(v.Name)
+    -- поднимаемся к родительской модели
+    local obj = prompt.Parent
+    while obj and not obj:IsA("Model") do
+        obj = obj.Parent
+    end
+    if not obj or not obj.Parent then return end
+    if obj == workspace then return end
+
+    -- проверяем не игрок ли это
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character == obj then return end
+    end
+
+    makeESP(obj, "item", obj.Name)
+end
+
+-- ============================================================
+-- ИМЕНА — монстры и выходы по прежнему по имени
+-- ============================================================
+local function tryAddByName(v)
+    if not (v:IsA("Model") or v:IsA("BasePart") or v:IsA("MeshPart") or v:IsA("UnionOperation")) then return end
+
+    local kind = nil
+    local name = v.Name
+
+    if MONSTERS[name] then
+        kind = "monster"
+    else
+        for k in pairs(MONSTERS) do
+            if name:find(k, 1, true) then kind = "monster" break end
+        end
+    end
+
+    if not kind then
+        if EXITS[name] then
+            kind = "exit"
+        else
+            for k in pairs(EXITS) do
+                if name:find(k, 1, true) then kind = "exit" break end
+            end
+        end
+    end
+
     if not kind then return end
 
     local isPlayer = false
@@ -207,33 +203,51 @@ local function tryAdd(v)
         end
     end
     if not isPlayer then
-        makeESP(v, kind)
+        makeESP(v, kind, v.Name)
     end
 end
 
 -- ============================================================
--- DESCENDANTADDED — ловим новые объекты мгновенно
+-- DESCENDANTADDED
 -- ============================================================
 workspace.DescendantAdded:Connect(function(v)
-    task.wait(0.5) -- ждём полной загрузки объекта
-    pcall(tryAdd, v)
+    task.wait(0.5)
+    pcall(function()
+        if v:IsA("ProximityPrompt") then
+            tryAddPrompt(v)
+        else
+            tryAddByName(v)
+        end
+    end)
 end)
 
 -- ============================================================
--- ПОВТОРНЫЙ СКАН КАЖДЫЕ 3 СЕК — ловим всё что пропустили
+-- ПОВТОРНЫЙ СКАН КАЖДЫЕ 3 СЕК
 -- ============================================================
 task.spawn(function()
     while true do
         task.wait(3)
         for _, v in ipairs(workspace:GetDescendants()) do
-            pcall(tryAdd, v)
+            pcall(function()
+                if v:IsA("ProximityPrompt") then
+                    tryAddPrompt(v)
+                else
+                    tryAddByName(v)
+                end
+            end)
         end
     end
 end)
 
 -- первый скан
 for _, v in ipairs(workspace:GetDescendants()) do
-    pcall(tryAdd, v)
+    pcall(function()
+        if v:IsA("ProximityPrompt") then
+            tryAddPrompt(v)
+        else
+            tryAddByName(v)
+        end
+    end)
 end
 
 -- ============================================================
@@ -245,9 +259,7 @@ RunService.RenderStepped:Connect(function(dt)
     if timer >= 0.5 then
         timer = 0
         for obj in pairs(pool) do
-            if not obj.Parent then
-                removeESP(obj)
-            end
+            if not obj.Parent then removeESP(obj) end
         end
     end
 
@@ -259,7 +271,7 @@ RunService.RenderStepped:Connect(function(dt)
             data.bb.Enabled = vis
             if vis then
                 local c = CFG.COLORS[data.kind]
-                data.label.Text = c.prefix .. obj.Name .. "\n" .. math.floor(dist) .. " st"
+                data.label.Text = c.prefix .. data.labelName .. "\n" .. math.floor(dist) .. " st"
             end
         else
             removeESP(obj)
@@ -267,11 +279,8 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
--- ============================================================
--- CLEANUP
--- ============================================================
 lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
-print("[DeadEnd-ESP v5.4] 💀 loaded")
+print("[DeadEnd-ESP v6] 💀 loaded")
