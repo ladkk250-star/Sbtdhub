@@ -1,7 +1,3 @@
--- ============================================================
---  Dead-End Firm ESP v5.2 + AntiCheat + DescendantAdded fix
--- ============================================================
-
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
 pcall(function()
@@ -179,10 +175,22 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
+-- ============================================================
+-- ФИКС: проверяем ВСЕ типы объектов 💀
+-- ============================================================
 local function tryAdd(v)
-    if not (v:IsA("Model") or v:IsA("BasePart")) then return end
+    if not (
+        v:IsA("Model") or
+        v:IsA("BasePart") or
+        v:IsA("MeshPart") or
+        v:IsA("UnionOperation") or
+        v:IsA("SpecialMesh") or
+        v:IsA("Part")
+    ) then return end
+
     local kind = classify(v.Name)
     if not kind then return end
+
     local isPlayer = false
     if v:IsA("Model") then
         for _, p in ipairs(Players:GetPlayers()) do
@@ -194,29 +202,21 @@ local function tryAdd(v)
     end
 end
 
--- ============================================================
--- DESCENDANTADDED — ловим новые объекты мгновенно 💀
--- ============================================================
 workspace.DescendantAdded:Connect(function(v)
-    task.wait() -- ждём один тик чтобы объект полностью загрузился
+    task.wait()
     pcall(tryAdd, v)
 end)
 
--- первый скан
 for _, v in ipairs(workspace:GetDescendants()) do
     pcall(tryAdd, v)
 end
 
--- ============================================================
--- RENDER LOOP
--- ============================================================
 local timer = 0
 RunService.RenderStepped:Connect(function(dt)
     timer += dt
     if timer >= 0.5 then
         timer = 0
-        -- чистим удалённые объекты
-        for obj, data in pairs(pool) do
+        for obj in pairs(pool) do
             if not obj.Parent then
                 removeESP(obj)
             end
@@ -243,4 +243,4 @@ lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
-print("[DeadEnd-ESP v5.2] 💀 loaded")
+print("[DeadEnd-ESP v5.3] 💀 loaded")
