@@ -1,11 +1,11 @@
 -- ============================================================
---  Dead-End Firm ESP v5 FINAL + AntiCheat
+--  Dead-End Firm ESP v5.1 FINAL + AntiCheat
 --  👾 Монстры: Thumper, Bracken, BlindMan
 --  📦 Предметы: IndicatorPanel, MusicPlayer, Pitcher,
 --               Cheburashka, Ebussteaker, Walkie Talkie,
 --               Loudspeaker, Geiger Counter, Indicator Light,
 --               Bottle, Telephone, Mounted Fish,
---               Polaroid Camera, Wolf skull
+--               Polaroid Camera, Wolf skull, Globe
 --  🚪 Выход: Metal Door
 -- ============================================================
 
@@ -69,9 +69,6 @@ local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
 local lp         = Players.LocalPlayer
 
--- ============================================================
--- ТОЧНЫЕ ИМЕНА
--- ============================================================
 local MONSTERS = {
     ["Thumper"]  = true,
     ["Bracken"]  = true,
@@ -93,15 +90,13 @@ local ITEMS = {
     ["Mounted Fish"]    = true,
     ["Polaroid Camera"] = true,
     ["Wolf skull"]      = true,
+    ["Globe"]           = true,
 }
 
 local EXITS = {
     ["Metal Door"] = true,
 }
 
--- ============================================================
--- CONFIG
--- ============================================================
 local CFG = {
     MAX_DIST = 400,
     COLORS = {
@@ -126,9 +121,6 @@ local CFG = {
     }
 }
 
--- ============================================================
--- UTILS
--- ============================================================
 local function getRoot()
     local c = lp.Character
     return c and c:FindFirstChild("HumanoidRootPart")
@@ -153,7 +145,6 @@ local function classify(name)
     if MONSTERS[name] then return "monster" end
     if ITEMS[name]    then return "item" end
     if EXITS[name]    then return "exit" end
-    -- частичное совпадение
     for k in pairs(MONSTERS) do
         if name:find(k, 1, true) then return "monster" end
     end
@@ -166,9 +157,6 @@ local function classify(name)
     return nil
 end
 
--- ============================================================
--- ESP POOL
--- ============================================================
 local pool = {}
 
 local function makeESP(obj, kind)
@@ -215,9 +203,6 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
--- ============================================================
--- SCAN
--- ============================================================
 local function scan()
     local seen = {}
     for _, v in ipairs(workspace:GetDescendants()) do
@@ -244,9 +229,6 @@ local function scan()
     end
 end
 
--- ============================================================
--- RENDER LOOP
--- ============================================================
 local timer = 0
 RunService.RenderStepped:Connect(function(dt)
     timer += dt
@@ -270,12 +252,9 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
--- ============================================================
--- CLEANUP
--- ============================================================
 lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
 pcall(scan)
-print("[DeadEnd-ESP v5] 💀 loaded")
+print("[DeadEnd-ESP v5.1] 💀 loaded")
