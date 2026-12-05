@@ -1,10 +1,3 @@
--- ============================================================
---  Dead-End Firm ESP v6.1 FINAL + AntiCheat
---  👾 Монстры: Thumper, Bracken, BlindMan
---  📦 Предметы: все ProximityPrompt объекты
---  🚪 Выход: Metal Door
--- ============================================================
-
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
 pcall(function()
@@ -43,25 +36,58 @@ local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
 local lp         = Players.LocalPlayer
 
+-- ============================================================
+-- MONSTERS — точные имена
+-- ============================================================
 local MONSTERS = {
     ["Thumper"]  = true,
     ["Bracken"]  = true,
     ["BlindMan"] = true,
 }
 
+-- ============================================================
+-- EXITS — точные имена
+-- ============================================================
 local EXITS = {
     ["Metal Door"] = true,
 }
 
--- объекты которые НЕ надо подсвечивать даже если у них есть промпт
-local IGNORE_PROMPTS = {
-    ["Lift"]           = true,
-    ["Vote to leave"]  = true,
-    ["Sell"]           = true,
-    ["Use"]            = true,
-    ["Open"]           = true,
-    ["Close"]          = true,
-    ["Enter"]          = true,
+-- ============================================================
+-- ITEMS — keyword поиск (ловит все варианты с суффиксами)
+-- ============================================================
+local ITEM_KEYWORDS = {
+    "Globe",        -- Earth Globe
+    "Raven",        -- Prop_RavenTaxidermy_L
+    "Canopic",      -- Canopic jars_01, _02 итд
+    "Taxidermy",    -- TaxidermyFish_Stand
+    "Telephone",
+    "Bottle",       -- Bottle_Bar
+    "MusicPlayer",
+    "Pitcher",
+    "Cheburashka",
+    "Ebussteaker",
+    "Walkie",       -- Walkie Talkie
+    "Loudspeaker",
+    "Geiger",       -- Geiger Counter
+    "Indicator",    -- Indicator Light, IndicatorPanel
+    "Camera",       -- Camera, Polaroid Camera
+    "Candelabra",
+    "Wolf",         -- Wolf skull
+    "Gramophone",
+    "Stuffed",      -- Stuffed Raven
+    "Polaroid",
+    "Mounted",      -- Mounted Fish
+}
+
+-- ============================================================
+-- IGNORE — эти имена никогда не подсвечиваем
+-- ============================================================
+local IGNORE_KEYWORDS = {
+    "Shelf", "Wall", "Floor", "Ceiling", "Door", "Window",
+    "Junction", "Hallway", "Deadend", "Normal", "Left",
+    "Right", "Model", "Cap", "Shutter", "Doorway",
+    "Interior", "Bunker", "Border", "Keypad", "Button",
+    "Heavy Duty", "Filing", "Cabinet"
 }
 
 local CFG = {
@@ -108,9 +134,32 @@ local function getPrimary(obj)
     return nil
 end
 
+local function shouldIgnore(name)
+    for _, kw in ipairs(IGNORE_KEYWORDS) do
+        if name:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function classify(name)
+    if shouldIgnore(name) then return nil end
+    if MONSTERS[name] then return "monster" end
+    if EXITS[name] then return "exit" end
+    for k in pairs(MONSTERS) do
+        if name:find(k, 1, true) then return "monster" end
+    end
+    for k in pairs(EXITS) do
+        if name:find(k, 1, true) then return "exit" end
+    end
+    for _, kw in ipairs(ITEM_KEYWORDS) do
+        if name:find(kw, 1, true) then return "item" end
+    end
+    return nil
+end
+
 local pool = {}
 
-local function makeESP(obj, kind, labelName)
+local function makeESP(obj, kind)
     if pool[obj] then return end
     local primary = getPrimary(obj)
     if not primary then return end
@@ -140,10 +189,10 @@ local function makeESP(obj, kind, labelName)
     lbl.TextStrokeTransparency = 0.3
     lbl.Font                   = Enum.Font.GothamBold
     lbl.TextScaled             = true
-    lbl.Text                   = c.prefix .. (labelName or obj.Name)
+    lbl.Text                   = c.prefix .. obj.Name
     lbl.Parent                 = bb
 
-    pool[obj] = { hl=hl, bb=bb, label=lbl, kind=kind, primary=primary, labelName=labelName or obj.Name }
+    pool[obj] = { hl=hl, bb=bb, label=lbl, kind=kind, primary=primary }
 end
 
 local function removeESP(obj)
@@ -154,62 +203,16 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
--- ============================================================
--- PROXIMITY PROMPT — ловим ВСЕ промпты кроме игнора
--- ============================================================
-local function tryAddPrompt(prompt)
-    if not prompt:IsA("ProximityPrompt") then return end
+local function tryAdd(v)
+    if not (
+        v:IsA("Model") or
+        v:IsA("BasePart") or
+        v:IsA("MeshPart") or
+        v:IsA("UnionOperation") or
+        v:IsA("Part")
+    ) then return end
 
-    -- игнорируем служебные промпты
-    if IGNORE_PROMPTS[prompt.ActionText] then return end
-
-    -- поднимаемся к родительской модели
-    local obj = prompt.Parent
-    while obj and not obj:IsA("Model") do
-        obj = obj.Parent
-    end
-    if not obj or not obj.Parent then return end
-    if obj == workspace then return end
-
-    -- не игрок
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character == obj then return end
-    end
-
-    -- проверяем не монстр и не выход
-    if MONSTERS[obj.Name] then return end
-    if EXITS[obj.Name] then return end
-
-    makeESP(obj, "item", obj.Name)
-end
-
--- ============================================================
--- ПО ИМЕНИ — монстры и выходы
--- ============================================================
-local function tryAddByName(v)
-    if not (v:IsA("Model") or v:IsA("BasePart") or v:IsA("MeshPart") or v:IsA("UnionOperation")) then return end
-
-    local kind = nil
-    local name = v.Name
-
-    if MONSTERS[name] then
-        kind = "monster"
-    else
-        for k in pairs(MONSTERS) do
-            if name:find(k, 1, true) then kind = "monster" break end
-        end
-    end
-
-    if not kind then
-        if EXITS[name] then
-            kind = "exit"
-        else
-            for k in pairs(EXITS) do
-                if name:find(k, 1, true) then kind = "exit" break end
-            end
-        end
-    end
-
+    local kind = classify(v.Name)
     if not kind then return end
 
     local isPlayer = false
@@ -218,51 +221,27 @@ local function tryAddByName(v)
             if p.Character == v then isPlayer = true break end
         end
     end
-    if not isPlayer then
-        makeESP(v, kind, v.Name)
-    end
+    if not isPlayer then makeESP(v, kind) end
 end
 
-local function scanAll()
-    for _, v in ipairs(workspace:GetDescendants()) do
-        pcall(function()
-            if v:IsA("ProximityPrompt") then
-                tryAddPrompt(v)
-            else
-                tryAddByName(v)
-            end
-        end)
-    end
-end
-
--- ============================================================
--- DESCENDANTADDED
--- ============================================================
 workspace.DescendantAdded:Connect(function(v)
     task.wait(0.5)
-    pcall(function()
-        if v:IsA("ProximityPrompt") then
-            tryAddPrompt(v)
-        else
-            tryAddByName(v)
-        end
-    end)
+    pcall(tryAdd, v)
 end)
 
--- повторный скан каждые 3 сек
 task.spawn(function()
     while true do
         task.wait(3)
-        scanAll()
+        for _, v in ipairs(workspace:GetDescendants()) do
+            pcall(tryAdd, v)
+        end
     end
 end)
 
--- первый скан
-scanAll()
+for _, v in ipairs(workspace:GetDescendants()) do
+    pcall(tryAdd, v)
+end
 
--- ============================================================
--- RENDER LOOP
--- ============================================================
 local timer = 0
 RunService.RenderStepped:Connect(function(dt)
     timer += dt
@@ -272,7 +251,6 @@ RunService.RenderStepped:Connect(function(dt)
             if not obj.Parent then removeESP(obj) end
         end
     end
-
     for obj, data in pairs(pool) do
         if obj.Parent and data.primary and data.primary.Parent then
             local dist = getDist(data.primary)
@@ -281,7 +259,7 @@ RunService.RenderStepped:Connect(function(dt)
             data.bb.Enabled = vis
             if vis then
                 local c = CFG.COLORS[data.kind]
-                data.label.Text = c.prefix .. data.labelName .. "\n" .. math.floor(dist) .. " st"
+                data.label.Text = c.prefix .. obj.Name .. "\n" .. math.floor(dist) .. " st"
             end
         else
             removeESP(obj)
@@ -293,4 +271,4 @@ lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
-print("[DeadEnd-ESP v6.1] 💀 loaded")
+print("[DeadEnd-ESP v7] 💀 loaded")
