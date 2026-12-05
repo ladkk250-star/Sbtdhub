@@ -1,5 +1,15 @@
+-- ============================================================
+--  Dead-End Firm ESP v5.4 FINAL + AntiCheat
+--  👾 Монстры: Thumper, Bracken, BlindMan
+--  📦 Предметы: 20+ предметов
+--  🚪 Выход: Metal Door
+-- ============================================================
+
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
+-- ============================================================
+-- ANTICHEAT BYPASS
+-- ============================================================
 pcall(function()
     local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
         or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
@@ -32,6 +42,9 @@ end)
 
 print("[AntiCheat] 💀 bypassed")
 
+-- ============================================================
+-- ESP CORE
+-- ============================================================
 local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
 local lp         = Players.LocalPlayer
@@ -175,16 +188,12 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
--- ============================================================
--- ФИКС: проверяем ВСЕ типы объектов 💀
--- ============================================================
 local function tryAdd(v)
     if not (
         v:IsA("Model") or
         v:IsA("BasePart") or
         v:IsA("MeshPart") or
         v:IsA("UnionOperation") or
-        v:IsA("SpecialMesh") or
         v:IsA("Part")
     ) then return end
 
@@ -202,15 +211,34 @@ local function tryAdd(v)
     end
 end
 
+-- ============================================================
+-- DESCENDANTADDED — ловим новые объекты мгновенно
+-- ============================================================
 workspace.DescendantAdded:Connect(function(v)
-    task.wait()
+    task.wait(0.5) -- ждём полной загрузки объекта
     pcall(tryAdd, v)
 end)
 
+-- ============================================================
+-- ПОВТОРНЫЙ СКАН КАЖДЫЕ 3 СЕК — ловим всё что пропустили
+-- ============================================================
+task.spawn(function()
+    while true do
+        task.wait(3)
+        for _, v in ipairs(workspace:GetDescendants()) do
+            pcall(tryAdd, v)
+        end
+    end
+end)
+
+-- первый скан
 for _, v in ipairs(workspace:GetDescendants()) do
     pcall(tryAdd, v)
 end
 
+-- ============================================================
+-- RENDER LOOP
+-- ============================================================
 local timer = 0
 RunService.RenderStepped:Connect(function(dt)
     timer += dt
@@ -239,8 +267,11 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
+-- ============================================================
+-- CLEANUP
+-- ============================================================
 lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
-print("[DeadEnd-ESP v5.3] 💀 loaded")
+print("[DeadEnd-ESP v5.4] 💀 loaded")
