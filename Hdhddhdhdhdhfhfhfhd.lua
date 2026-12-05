@@ -1,30 +1,18 @@
 -- ============================================================
---  Dead-End Firm ESP v5.1 FINAL + AntiCheat
---  👾 Монстры: Thumper, Bracken, BlindMan
---  📦 Предметы: IndicatorPanel, MusicPlayer, Pitcher,
---               Cheburashka, Ebussteaker, Walkie Talkie,
---               Loudspeaker, Geiger Counter, Indicator Light,
---               Bottle, Telephone, Mounted Fish,
---               Polaroid Camera, Wolf skull, Globe
---  🚪 Выход: Metal Door
+--  Dead-End Firm ESP v5.2 + AntiCheat + DescendantAdded fix
 -- ============================================================
 
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
--- ============================================================
--- ANTICHEAT BYPASS
--- ============================================================
 pcall(function()
     local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
         or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
-
     local EncodedRemotesFound = false
     if NETWORK then
         for i,v in next, NETWORK:GetChildren() do
             if v and v.Name:find("{") then EncodedRemotesFound = true end
         end
     end
-
     if EncodedRemotesFound then
         local flagPath = game:GetService("ReplicatedStorage"):FindFirstChild("BACKEND")
         if flagPath and flagPath:FindFirstChild("Shared") and flagPath.Shared:FindFirstChild("Flags") and flagPath.Shared.Flags:FindFirstChild("FlagService") then
@@ -33,20 +21,6 @@ pcall(function()
             flags.IsEnabled = function(flag, ...)
                 if flag == "IgnoreSafety" then return true end
                 return original(flag, ...)
-            end
-            if NETWORK then
-                local Processed = false
-                task.spawn(function()
-                    while task.wait(.5) do
-                        for i,v in next, NETWORK:GetChildren() do
-                            if v and v.Name:find("%[STUDIO%]") then
-                                Processed = true break
-                            end
-                        end
-                    end
-                end)
-                local timeout = tick()
-                repeat task.wait() until Processed or (tick()-timeout) > 5
             end
         end
     end
@@ -62,9 +36,6 @@ end)
 
 print("[AntiCheat] 💀 bypassed")
 
--- ============================================================
--- ESP CORE
--- ============================================================
 local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
 local lp         = Players.LocalPlayer
@@ -86,11 +57,16 @@ local ITEMS = {
     ["Geiger Counter"]  = true,
     ["Indicator Light"] = true,
     ["Bottle"]          = true,
+    ["Bottle_Bar"]      = true,
     ["Telephone"]       = true,
     ["Mounted Fish"]    = true,
     ["Polaroid Camera"] = true,
     ["Wolf skull"]      = true,
     ["Globe"]           = true,
+    ["Camera"]          = true,
+    ["Stuffed Raven"]   = true,
+    ["Candelabra"]      = true,
+    ["Canopic Jar"]     = true,
 }
 
 local EXITS = {
@@ -203,39 +179,50 @@ local function removeESP(obj)
     pool[obj] = nil
 end
 
-local function scan()
-    local seen = {}
-    for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("Model") or v:IsA("BasePart") then
-            local kind = classify(v.Name)
-            if kind then
-                local isPlayer = false
-                if v:IsA("Model") then
-                    for _, p in ipairs(Players:GetPlayers()) do
-                        if p.Character == v then isPlayer = true break end
-                    end
-                end
-                if not isPlayer then
-                    seen[v] = true
-                    makeESP(v, kind)
-                end
-            end
+local function tryAdd(v)
+    if not (v:IsA("Model") or v:IsA("BasePart")) then return end
+    local kind = classify(v.Name)
+    if not kind then return end
+    local isPlayer = false
+    if v:IsA("Model") then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Character == v then isPlayer = true break end
         end
     end
-    for obj in pairs(pool) do
-        if not seen[obj] or not obj.Parent then
-            removeESP(obj)
-        end
+    if not isPlayer then
+        makeESP(v, kind)
     end
 end
 
+-- ============================================================
+-- DESCENDANTADDED — ловим новые объекты мгновенно 💀
+-- ============================================================
+workspace.DescendantAdded:Connect(function(v)
+    task.wait() -- ждём один тик чтобы объект полностью загрузился
+    pcall(tryAdd, v)
+end)
+
+-- первый скан
+for _, v in ipairs(workspace:GetDescendants()) do
+    pcall(tryAdd, v)
+end
+
+-- ============================================================
+-- RENDER LOOP
+-- ============================================================
 local timer = 0
 RunService.RenderStepped:Connect(function(dt)
     timer += dt
-    if timer >= 0.15 then
+    if timer >= 0.5 then
         timer = 0
-        pcall(scan)
+        -- чистим удалённые объекты
+        for obj, data in pairs(pool) do
+            if not obj.Parent then
+                removeESP(obj)
+            end
+        end
     end
+
     for obj, data in pairs(pool) do
         if obj.Parent and data.primary and data.primary.Parent then
             local dist = getDist(data.primary)
@@ -256,5 +243,4 @@ lp.CharacterRemoving:Connect(function()
     for obj in pairs(pool) do removeESP(obj) end
 end)
 
-pcall(scan)
-print("[DeadEnd-ESP v5.1] 💀 loaded")
+print("[DeadEnd-ESP v5.2] 💀 loaded")
