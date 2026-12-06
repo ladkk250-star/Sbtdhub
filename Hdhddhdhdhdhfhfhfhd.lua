@@ -1,10 +1,9 @@
 -- ============================================================
---  Dead-End Firm AUTO COLLECT v2 + AntiCheat
+--  Dead-End Firm AUTO COLLECT v2.1 + AntiCheat
 -- ============================================================
 
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
--- ANTICHEAT
 pcall(function()
     local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
         or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
@@ -41,15 +40,11 @@ local lp      = game:GetService("Players").LocalPlayer
 local RS      = game:GetService("ReplicatedStorage")
 local Remotes = RS:WaitForChild("Remotes")
 
-local PickupRemote   = Remotes:WaitForChild("RequestItemPickup")
-local LiftRemote     = Remotes:WaitForChild("GameOverChoice")
-local EquipSlot      = Remotes:WaitForChild("RequestEquipSlot")
+local PickupRemote = Remotes:WaitForChild("RequestItemPickup")
+local LiftRemote   = Remotes:WaitForChild("GameOverChoice")
 
 print("[AutoCollect] ✅ Remotes найдены")
 
--- ============================================================
--- ITEM KEYWORDS
--- ============================================================
 local ITEM_KEYWORDS = {
     "Globe", "Raven", "Canopic", "Taxidermy", "Telephone",
     "Bottle", "MusicPlayer", "Pitcher", "Cheburashka",
@@ -81,9 +76,6 @@ local function isItem(name)
     return false
 end
 
--- ============================================================
--- UTILS
--- ============================================================
 local function getRoot()
     local c = lp.Character
     return c and c:FindFirstChild("HumanoidRootPart")
@@ -118,6 +110,18 @@ local function teleportTo(part)
     end
 end
 
+-- ============================================================
+-- ФИКС: проверяем что предмет НЕ внутри Lift
+-- ============================================================
+local function isInsideLift(obj)
+    local parent = obj.Parent
+    while parent do
+        if parent.Name == "Lift" then return true end
+        parent = parent.Parent
+    end
+    return false
+end
+
 local function findLift()
     for _, v in ipairs(workspace:GetDescendants()) do
         if v:IsA("Model") and v.Name == "Lift" then
@@ -135,6 +139,11 @@ local function findItems()
 
     for _, v in ipairs(workspace:GetDescendants()) do
         if v:IsA("Model") and isItem(v.Name) then
+            -- ============================================================
+            -- ФИКС: пропускаем предметы внутри лифта
+            -- ============================================================
+            if isInsideLift(v) then continue end
+
             local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
             if primary then
                 local dist = (primary.Position - root.Position).Magnitude
@@ -143,7 +152,6 @@ local function findItems()
         end
     end
 
-    -- сортируем по дистанции
     table.sort(items, function(a, b) return a.dist < b.dist end)
     return items
 end
@@ -175,7 +183,6 @@ end
 
 local function pressLeave()
     print("[AutoCollect] 🚪 Нажимаем Leave")
-    -- пробуем разные аргументы
     pcall(function() LiftRemote:FireServer() end)
     task.wait(0.2)
     pcall(function() LiftRemote:FireServer(true) end)
@@ -189,7 +196,6 @@ end
 -- MAIN LOOP
 -- ============================================================
 local RUNNING = true
-
 print("[AutoCollect] 💀 запущен | P = пауза")
 
 task.spawn(function()
@@ -205,7 +211,6 @@ task.spawn(function()
 
         print("[AutoCollect] 📊 Scrap:", scrap.."/750 | Инвентарь:", inv.."/3")
 
-        -- если 750+ scrap — идём к лифту и нажимаем leave
         if scrap >= 750 then
             print("[AutoCollect] ✅ 750 набрано!")
             goToLift()
@@ -215,15 +220,17 @@ task.spawn(function()
             continue
         end
 
-        -- если инвентарь полный — сдаём в лифт
+        -- ============================================================
+        -- ФИКС: если инвентарь полный — ТОЛЬКО идём сдавать
+        -- не пытаемся подбирать
+        -- ============================================================
         if inv >= 3 then
-            print("[AutoCollect] 🎒 Инвентарь полный — сдаём")
+            print("[AutoCollect] 🎒 Инвентарь полный — идём сдавать")
             goToLift()
-            task.wait(2)
+            task.wait(3)
             continue
         end
 
-        -- ищем и подбираем предметы
         local items = findItems()
 
         if #items == 0 then
@@ -238,7 +245,6 @@ task.spawn(function()
     end
 end)
 
--- P = пауза
 game:GetService("UserInputService").InputBegan:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.P then
         RUNNING = not RUNNING
