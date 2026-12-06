@@ -1,5 +1,10 @@
+-- ============================================================
+--  Dead-End Firm AUTO COLLECT v2 + AntiCheat
+-- ============================================================
+
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
 
+-- ANTICHEAT
 pcall(function()
     local NETWORK = (game:GetService("ReplicatedStorage"):FindFirstChild("_NETWORK") and game:GetService("ReplicatedStorage")._NETWORK)
         or (game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true) and game:GetService("ReplicatedStorage"):FindFirstChild("CMDRGetGloveIDs", true).Parent)
@@ -32,56 +37,27 @@ end)
 
 print("[AntiCheat] 💀 bypassed")
 
-local RunService = game:GetService("RunService")
-local Players    = game:GetService("Players")
-local lp         = Players.LocalPlayer
+local lp      = game:GetService("Players").LocalPlayer
+local RS      = game:GetService("ReplicatedStorage")
+local Remotes = RS:WaitForChild("Remotes")
+
+local PickupRemote   = Remotes:WaitForChild("RequestItemPickup")
+local LiftRemote     = Remotes:WaitForChild("GameOverChoice")
+local EquipSlot      = Remotes:WaitForChild("RequestEquipSlot")
+
+print("[AutoCollect] ✅ Remotes найдены")
 
 -- ============================================================
--- MONSTERS — точные имена
--- ============================================================
-local MONSTERS = {
-    ["Thumper"]  = true,
-    ["Bracken"]  = true,
-    ["BlindMan"] = true,
-}
-
--- ============================================================
--- EXITS — точные имена
--- ============================================================
-local EXITS = {
-    ["Metal Door"] = true,
-}
-
--- ============================================================
--- ITEMS — keyword поиск (ловит все варианты с суффиксами)
+-- ITEM KEYWORDS
 -- ============================================================
 local ITEM_KEYWORDS = {
-    "Globe",        -- Earth Globe
-    "Raven",        -- Prop_RavenTaxidermy_L
-    "Canopic",      -- Canopic jars_01, _02 итд
-    "Taxidermy",    -- TaxidermyFish_Stand
-    "Telephone",
-    "Bottle",       -- Bottle_Bar
-    "MusicPlayer",
-    "Pitcher",
-    "Cheburashka",
-    "Ebussteaker",
-    "Walkie",       -- Walkie Talkie
-    "Loudspeaker",
-    "Geiger",       -- Geiger Counter
-    "Indicator",    -- Indicator Light, IndicatorPanel
-    "Camera",       -- Camera, Polaroid Camera
-    "Candelabra",
-    "Wolf",         -- Wolf skull
-    "Gramophone",
-    "Stuffed",      -- Stuffed Raven
-    "Polaroid",
-    "Mounted",      -- Mounted Fish
+    "Globe", "Raven", "Canopic", "Taxidermy", "Telephone",
+    "Bottle", "MusicPlayer", "Pitcher", "Cheburashka",
+    "Ebussteaker", "Walkie", "Loudspeaker", "Geiger",
+    "Indicator", "Camera", "Candelabra", "Wolf",
+    "Gramophone", "Stuffed", "Polaroid", "Mounted",
 }
 
--- ============================================================
--- IGNORE — эти имена никогда не подсвечиваем
--- ============================================================
 local IGNORE_KEYWORDS = {
     "Shelf", "Wall", "Floor", "Ceiling", "Door", "Window",
     "Junction", "Hallway", "Deadend", "Normal", "Left",
@@ -90,50 +66,6 @@ local IGNORE_KEYWORDS = {
     "Heavy Duty", "Filing", "Cabinet"
 }
 
-local CFG = {
-    MAX_DIST = 400,
-    COLORS = {
-        monster = {
-            fill    = Color3.fromRGB(220, 0, 0),
-            outline = Color3.fromRGB(255, 80, 80),
-            trans   = 0.5,
-            prefix  = "👾 "
-        },
-        item = {
-            fill    = Color3.fromRGB(0, 180, 80),
-            outline = Color3.fromRGB(80, 255, 150),
-            trans   = 0.6,
-            prefix  = "📦 "
-        },
-        exit = {
-            fill    = Color3.fromRGB(220, 180, 0),
-            outline = Color3.fromRGB(255, 230, 0),
-            trans   = 0.5,
-            prefix  = "🚪 EXIT "
-        },
-    }
-}
-
-local function getRoot()
-    local c = lp.Character
-    return c and c:FindFirstChild("HumanoidRootPart")
-end
-
-local function getDist(part)
-    local r = getRoot()
-    if not r then return 9999 end
-    return (part.Position - r.Position).Magnitude
-end
-
-local function getPrimary(obj)
-    if obj:IsA("Model") then
-        return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-    elseif obj:IsA("BasePart") then
-        return obj
-    end
-    return nil
-end
-
 local function shouldIgnore(name)
     for _, kw in ipairs(IGNORE_KEYWORDS) do
         if name:find(kw, 1, true) then return true end
@@ -141,134 +73,175 @@ local function shouldIgnore(name)
     return false
 end
 
-local function classify(name)
-    if shouldIgnore(name) then return nil end
-    if MONSTERS[name] then return "monster" end
-    if EXITS[name] then return "exit" end
-    for k in pairs(MONSTERS) do
-        if name:find(k, 1, true) then return "monster" end
-    end
-    for k in pairs(EXITS) do
-        if name:find(k, 1, true) then return "exit" end
-    end
+local function isItem(name)
+    if shouldIgnore(name) then return false end
     for _, kw in ipairs(ITEM_KEYWORDS) do
-        if name:find(kw, 1, true) then return "item" end
+        if name:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+-- ============================================================
+-- UTILS
+-- ============================================================
+local function getRoot()
+    local c = lp.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getScrap()
+    for _, v in ipairs(lp.PlayerGui:GetDescendants()) do
+        if v:IsA("TextLabel") and v.Text:find("/750") then
+            local num = tonumber(v.Text:match("(%d+)/750"))
+            if num then return num end
+        end
+    end
+    return 0
+end
+
+local function getInvCount()
+    local count = 0
+    for _, v in ipairs(lp.PlayerGui:GetDescendants()) do
+        if v:IsA("TextLabel") and v.Text:match("^%$%d+$") then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function teleportTo(part)
+    local root = getRoot()
+    if not root or not part then return end
+    for i = 1, 8 do
+        root.CFrame = CFrame.new(part.Position + Vector3.new(0, 2, 0))
+        task.wait(0.05)
+    end
+end
+
+local function findLift()
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == "Lift" then
+            local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+            if primary then return primary end
+        end
     end
     return nil
 end
 
-local pool = {}
+local function findItems()
+    local items = {}
+    local root = getRoot()
+    if not root then return items end
 
-local function makeESP(obj, kind)
-    if pool[obj] then return end
-    local primary = getPrimary(obj)
-    if not primary then return end
-    local c = CFG.COLORS[kind]
-
-    local hl = Instance.new("Highlight")
-    hl.FillColor           = c.fill
-    hl.OutlineColor        = c.outline
-    hl.FillTransparency    = c.trans
-    hl.OutlineTransparency = 0
-    hl.DepthMode           = Enum.HighlightDepthMode.AlwaysOnTop
-    hl.Adornee             = obj
-    hl.Parent              = obj
-
-    local bb = Instance.new("BillboardGui")
-    bb.AlwaysOnTop = true
-    bb.Size        = UDim2.new(0, 160, 0, 55)
-    bb.StudsOffset = Vector3.new(0, 4, 0)
-    bb.Adornee     = primary
-    bb.Parent      = obj
-
-    local lbl = Instance.new("TextLabel")
-    lbl.BackgroundTransparency = 1
-    lbl.Size                   = UDim2.new(1,0,1,0)
-    lbl.TextColor3             = c.outline
-    lbl.TextStrokeColor3       = Color3.new(0,0,0)
-    lbl.TextStrokeTransparency = 0.3
-    lbl.Font                   = Enum.Font.GothamBold
-    lbl.TextScaled             = true
-    lbl.Text                   = c.prefix .. obj.Name
-    lbl.Parent                 = bb
-
-    pool[obj] = { hl=hl, bb=bb, label=lbl, kind=kind, primary=primary }
-end
-
-local function removeESP(obj)
-    local d = pool[obj]
-    if not d then return end
-    pcall(function() d.hl:Destroy() end)
-    pcall(function() d.bb:Destroy() end)
-    pool[obj] = nil
-end
-
-local function tryAdd(v)
-    if not (
-        v:IsA("Model") or
-        v:IsA("BasePart") or
-        v:IsA("MeshPart") or
-        v:IsA("UnionOperation") or
-        v:IsA("Part")
-    ) then return end
-
-    local kind = classify(v.Name)
-    if not kind then return end
-
-    local isPlayer = false
-    if v:IsA("Model") then
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p.Character == v then isPlayer = true break end
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and isItem(v.Name) then
+            local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+            if primary then
+                local dist = (primary.Position - root.Position).Magnitude
+                table.insert(items, { model=v, primary=primary, dist=dist })
+            end
         end
     end
-    if not isPlayer then makeESP(v, kind) end
+
+    -- сортируем по дистанции
+    table.sort(items, function(a, b) return a.dist < b.dist end)
+    return items
 end
 
-workspace.DescendantAdded:Connect(function(v)
-    task.wait(0.5)
-    pcall(tryAdd, v)
-end)
+local function tryPickup(item)
+    teleportTo(item.primary)
+    task.wait(0.4)
+    pcall(function() PickupRemote:FireServer(item.model) end)
+    task.wait(0.2)
+    pcall(function() PickupRemote:FireServer(item.primary) end)
+    task.wait(0.3)
+end
+
+local function goToLift()
+    local lift = findLift()
+    if not lift then
+        print("[AutoCollect] ❌ Лифт не найден")
+        return
+    end
+    print("[AutoCollect] 🚪 Идём к лифту")
+    local root = getRoot()
+    if not root then return end
+    for i = 1, 15 do
+        root.CFrame = CFrame.new(lift.Position + Vector3.new(0, 2, 0))
+        task.wait(0.1)
+    end
+    task.wait(1)
+end
+
+local function pressLeave()
+    print("[AutoCollect] 🚪 Нажимаем Leave")
+    -- пробуем разные аргументы
+    pcall(function() LiftRemote:FireServer() end)
+    task.wait(0.2)
+    pcall(function() LiftRemote:FireServer(true) end)
+    task.wait(0.2)
+    pcall(function() LiftRemote:FireServer(1) end)
+    task.wait(0.2)
+    pcall(function() LiftRemote:FireServer("leave") end)
+end
+
+-- ============================================================
+-- MAIN LOOP
+-- ============================================================
+local RUNNING = true
+
+print("[AutoCollect] 💀 запущен | P = пауза")
 
 task.spawn(function()
     while true do
-        task.wait(3)
-        for _, v in ipairs(workspace:GetDescendants()) do
-            pcall(tryAdd, v)
+        task.wait(0.5)
+        if not RUNNING then continue end
+
+        local root = getRoot()
+        if not root then task.wait(1) continue end
+
+        local scrap = getScrap()
+        local inv   = getInvCount()
+
+        print("[AutoCollect] 📊 Scrap:", scrap.."/750 | Инвентарь:", inv.."/3")
+
+        -- если 750+ scrap — идём к лифту и нажимаем leave
+        if scrap >= 750 then
+            print("[AutoCollect] ✅ 750 набрано!")
+            goToLift()
+            task.wait(1)
+            pressLeave()
+            task.wait(5)
+            continue
         end
+
+        -- если инвентарь полный — сдаём в лифт
+        if inv >= 3 then
+            print("[AutoCollect] 🎒 Инвентарь полный — сдаём")
+            goToLift()
+            task.wait(2)
+            continue
+        end
+
+        -- ищем и подбираем предметы
+        local items = findItems()
+
+        if #items == 0 then
+            print("[AutoCollect] 😭 Предметов нет — ждём")
+            task.wait(2)
+            continue
+        end
+
+        local target = items[1]
+        print("[AutoCollect] 🎯 Подбираем:", target.model.Name, "| dist:", math.floor(target.dist))
+        tryPickup(target)
     end
 end)
 
-for _, v in ipairs(workspace:GetDescendants()) do
-    pcall(tryAdd, v)
-end
-
-local timer = 0
-RunService.RenderStepped:Connect(function(dt)
-    timer += dt
-    if timer >= 0.5 then
-        timer = 0
-        for obj in pairs(pool) do
-            if not obj.Parent then removeESP(obj) end
-        end
-    end
-    for obj, data in pairs(pool) do
-        if obj.Parent and data.primary and data.primary.Parent then
-            local dist = getDist(data.primary)
-            local vis  = dist <= CFG.MAX_DIST
-            data.hl.Enabled = vis
-            data.bb.Enabled = vis
-            if vis then
-                local c = CFG.COLORS[data.kind]
-                data.label.Text = c.prefix .. obj.Name .. "\n" .. math.floor(dist) .. " st"
-            end
-        else
-            removeESP(obj)
-        end
+-- P = пауза
+game:GetService("UserInputService").InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.P then
+        RUNNING = not RUNNING
+        print("[AutoCollect]", RUNNING and "▶️ запущен" or "⏸️ остановлен")
     end
 end)
-
-lp.CharacterRemoving:Connect(function()
-    for obj in pairs(pool) do removeESP(obj) end
-end)
-
-print("[DeadEnd-ESP v7] 💀 loaded")
