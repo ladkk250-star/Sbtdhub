@@ -1,6 +1,5 @@
 -- ============================================================
---  Dead-End Firm AUTO COLLECT v3 FINAL + AntiCheat
---  Авто сбор + авто выброс + авто лифт
+--  Dead-End Firm AUTO COLLECT v4 FINAL + AntiCheat
 -- ============================================================
 
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
@@ -113,11 +112,27 @@ local function teleportTo(part)
     end
 end
 
+local function findLift()
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == "Lift" then
+            local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+            if primary then return primary end
+        end
+    end
+    return nil
+end
+
 -- ============================================================
--- ФИКС: только предметы в SpawnedItems
+-- ФИКС: только SpawnedItems + не рядом с лифтом
 -- ============================================================
 local function isInSpawnedItems(obj)
     return obj.Parent and obj.Parent.Name == "SpawnedItems"
+end
+
+local function isNearLift(primary)
+    local lift = findLift()
+    if not lift then return false end
+    return (primary.Position - lift.Position).Magnitude < 25
 end
 
 local function findItems()
@@ -131,6 +146,8 @@ local function findItems()
 
             local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
             if primary then
+                if isNearLift(primary) then continue end
+
                 local dist = (primary.Position - root.Position).Magnitude
                 table.insert(items, { model=v, primary=primary, dist=dist })
             end
@@ -150,16 +167,6 @@ local function tryPickup(item)
     task.wait(0.3)
 end
 
-local function findLift()
-    for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("Model") and v.Name == "Lift" then
-            local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
-            if primary then return primary end
-        end
-    end
-    return nil
-end
-
 local function goToLift()
     local lift = findLift()
     if not lift then
@@ -177,9 +184,6 @@ local function goToLift()
     return true
 end
 
--- ============================================================
--- АВТО ВЫБРОС — слоты 1, 2, 3
--- ============================================================
 local function dropAllItems()
     print("[AutoCollect] 📤 Выбрасываем все предметы")
     EquipSlot:FireServer(1)
@@ -229,7 +233,6 @@ task.spawn(function()
 
         print("[AutoCollect] 📊 Scrap:", scrap.."/750 | Инвентарь:", inv.."/3")
 
-        -- сначала набираем 750 потом leave
         if scrap >= 750 then
             print("[AutoCollect] ✅ 750 набрано!")
             if goToLift() then
@@ -240,7 +243,6 @@ task.spawn(function()
             continue
         end
 
-        -- инвентарь полный — идём к лифту и выбрасываем
         if inv >= 3 then
             print("[AutoCollect] 🎒 Инвентарь полный — выбрасываем")
             if goToLift() then
@@ -250,7 +252,6 @@ task.spawn(function()
             continue
         end
 
-        -- ищем предметы только в SpawnedItems
         local items = findItems()
 
         if #items == 0 then
