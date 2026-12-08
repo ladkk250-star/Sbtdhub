@@ -1,5 +1,5 @@
 -- ============================================================
---  Dead-End Firm AUTO COLLECT v4 FINAL + AntiCheat
+--  Dead-End Firm AUTO COLLECT v5 FINAL + AntiCheat
 -- ============================================================
 
 repeat task.wait(.5) until game:GetService("Players").LocalPlayer and game:IsLoaded()
@@ -63,6 +63,12 @@ local IGNORE_KEYWORDS = {
     "Heavy Duty", "Filing", "Cabinet"
 }
 
+local MONSTERS = {
+    ["Thumper"]  = true,
+    ["Bracken"]  = true,
+    ["BlindMan"] = true,
+}
+
 local function shouldIgnore(name)
     for _, kw in ipairs(IGNORE_KEYWORDS) do
         if name:find(kw, 1, true) then return true end
@@ -123,8 +129,18 @@ local function findLift()
 end
 
 -- ============================================================
--- ФИКС: только SpawnedItems + не рядом с лифтом
+-- ФИКС: находим Metal Door
 -- ============================================================
+local function findExit()
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == "Metal Door" then
+            local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+            if primary then return primary end
+        end
+    end
+    return nil
+end
+
 local function isInSpawnedItems(obj)
     return obj.Parent and obj.Parent.Name == "SpawnedItems"
 end
@@ -133,6 +149,22 @@ local function isNearLift(primary)
     local lift = findLift()
     if not lift then return false end
     return (primary.Position - lift.Position).Magnitude < 25
+end
+
+-- ============================================================
+-- ФИКС: не подбираем если рядом монстр в 50 studs
+-- ============================================================
+local function isMonsterNearby(primary)
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and MONSTERS[v.Name] then
+            local monsterPart = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+            if monsterPart then
+                local dist = (monsterPart.Position - primary.Position).Magnitude
+                if dist < 50 then return true end
+            end
+        end
+    end
+    return false
 end
 
 local function findItems()
@@ -147,6 +179,7 @@ local function findItems()
             local primary = v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
             if primary then
                 if isNearLift(primary) then continue end
+                if isMonsterNearby(primary) then continue end
 
                 local dist = (primary.Position - root.Position).Magnitude
                 table.insert(items, { model=v, primary=primary, dist=dist })
@@ -184,18 +217,36 @@ local function goToLift()
     return true
 end
 
+-- ============================================================
+-- ФИКС: телепорт к Metal Door после 3 предметов
+-- ============================================================
+local function goToExit()
+    local exit = findExit()
+    if not exit then
+        print("[AutoCollect] ❌ Выход не найден")
+        return false
+    end
+    local root = getRoot()
+    if not root then return false end
+    print("[AutoCollect] 🚪 Идём к выходу")
+    for i = 1, 15 do
+        root.CFrame = CFrame.new(exit.Position + Vector3.new(0, 2, 0))
+        task.wait(0.1)
+    end
+    task.wait(1)
+    return true
+end
+
 local function dropAllItems()
     print("[AutoCollect] 📤 Выбрасываем все предметы")
     EquipSlot:FireServer(1)
     task.wait(0.5)
     DropRemote:FireServer()
     task.wait(0.5)
-
     EquipSlot:FireServer(2)
     task.wait(0.5)
     DropRemote:FireServer()
     task.wait(0.5)
-
     EquipSlot:FireServer(3)
     task.wait(0.5)
     DropRemote:FireServer()
@@ -243,8 +294,14 @@ task.spawn(function()
             continue
         end
 
+        -- ============================================================
+        -- после 3 предметов → выход → лифт → выброс
+        -- ============================================================
         if inv >= 3 then
-            print("[AutoCollect] 🎒 Инвентарь полный — выбрасываем")
+            print("[AutoCollect] 🎒 Инвентарь полный — идём к выходу")
+            goToExit()
+            task.wait(1)
+            print("[AutoCollect] 🚪 Идём к лифту сдавать")
             if goToLift() then
                 dropAllItems()
                 task.wait(2)
